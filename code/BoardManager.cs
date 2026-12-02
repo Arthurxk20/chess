@@ -9,6 +9,8 @@ public class BoardManager : MonoBehaviour
 
     // Référence vers le Collider qui délimite la surface jouable
     public BoxCollider2D echiquier;
+    private NumeroPieceBlanche convertisseurBlanc;
+    private NumeroPieceNoir convertisseurNoir;
 
 
     // FONCTION 1 : Convertir un numéro de case en position Unity
@@ -66,8 +68,22 @@ public class BoardManager : MonoBehaviour
             // Appel de la fonction qui calcule le numéro de case
             int numeroCase = DetecterCase(position);
 
-            // Affichage du résultat dans la Console
-            Debug.Log("Case sélectionnée : " + numeroCase);
+          if (numeroCase < 0)
+         return;
+
+    string nomCase;
+
+    if (convertisseurBlanc != null)
+    nomCase = convertisseurBlanc.ConvertirCase(numeroCase);
+    else if (convertisseurNoir != null)
+        nomCase = convertisseurNoir.ConvertirCase(numeroCase);
+    else
+    {
+    Debug.LogError("Ajoute NumeroPieceBlanche ou NumeroPieceNoir au même objet que BoardManager.");
+    return;
+}
+
+Debug.Log("Case sélectionnée : " + nomCase);
         }
     }
 
@@ -100,4 +116,9 @@ public class BoardManager : MonoBehaviour
         // Conversion de la ligne et de la colonne en numéro de case
         return y * 8 + x;
     }
+    void Awake()
+{
+    convertisseurBlanc = GetComponent<NumeroPieceBlanche>();
+    convertisseurNoir = GetComponent<NumeroPieceNoir>();
+}
 }
