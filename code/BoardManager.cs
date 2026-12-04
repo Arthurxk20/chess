@@ -205,11 +205,10 @@ public class BoardManager : MonoBehaviour
         int piece = regles.PieceSur(index);
         if (System.Math.Sign(piece) == regles.Tour)
         {
-            // Le clic vise toute la case. Un second clic sur la même case désélectionne.
-            selection = selection == index ? -1 : index;
-            etat = EtatTour();
-            if (selection >= 0)
-                etat += " · " + NomCase(selection) + " sélectionnée";
+            // Un clic sur une pièce du camp qui joue la sélectionne directement.
+            // Reclique sur la même case pour garder cette sélection.
+            selection = index;
+            etat = EtatTour() + " · " + NomCase(selection) + " sélectionnée";
             return;
         }
 
