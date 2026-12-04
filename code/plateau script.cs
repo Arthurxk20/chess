@@ -12,14 +12,16 @@ public class plateauscript : MonoBehaviour
     [Range(0, 63)]
     public int caseDepart;
 
-    void Start()
-    {
-        // Positionne la pièce sur sa case de départ
-        transform.position = bm.PositionCase(caseDepart);
+   void Start()
+{
+    // Place la pièce sur sa case de départ et ajuste sa taille.
+    transform.position = bm.PositionCase(caseDepart);
+    AdapterTaille();
 
-        // Adapte la taille de la pièce à celle du plateau
-        AdapterTaille();
-    }
+    // Récupère les infos de la pièce et l’enregistre dans le plateau.
+    PieceEchecs piece = GetComponent<PieceEchecs>();
+    bm.EnregistrerPiece(caseDepart, piece);
+}
 
     // FONCTION : Adaptation de la taille de la pièce
     public void AdapterTaille()

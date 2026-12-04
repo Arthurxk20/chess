@@ -3,122 +3,184 @@ using UnityEngine.InputSystem;
 
 public class BoardManager : MonoBehaviour
 {
-    // Tableau logique représentant les 64 cases de l'échiquier
-    // Il servira plus tard à mémoriser les pièces présentes
-    int[,] plateau = new int[8, 8];
-
-    // Référence vers le Collider qui délimite la surface jouable
+    // Le Collider délimite la zone jouable dans la scène.
     public BoxCollider2D echiquier;
+
     private NumeroPieceBlanche convertisseurBlanc;
     private NumeroPieceNoir convertisseurNoir;
 
+    // Chaque index correspond à une case. Une case vide contient null.
+    private readonly PieceEchecs[] plateau = new PieceEchecs[64];
 
-    // FONCTION 1 : Convertir un numéro de case en position Unity
+    // On garde cette valeur entre les deux clics.
+    // -1 signifie qu'aucun pion n'est sélectionné.
+    private int casePionSelectionne = -1;
+
+    private void Awake()
+    {
+        // Récupère le convertisseur installé sur le GameObject de BoardManager.
+        convertisseurBlanc = GetComponent<NumeroPieceBlanche>();
+        convertisseurNoir = GetComponent<NumeroPieceNoir>();
+    }
+
+    public void EnregistrerPiece(int numeroCase, PieceEchecs piece)
+    {
+        // Le script de placement appelle cette méthode au démarrage.
+        plateau[numeroCase] = piece;
+    }
 
     public Vector3 PositionCase(int numeroCase)
     {
-        // Récupération des dimensions totales de l'échiquier
-        float largeur = echiquier.bounds.size.x;
-        float hauteur = echiquier.bounds.size.y;
+        Bounds limites = echiquier.bounds;
+        float largeurCase = limites.size.x / 8;
+        float hauteurCase = limites.size.y / 8;
 
-        // Calcul des dimensions d'une case
-        float largeurCase = largeur / 8;
-        float hauteurCase = hauteur / 8;
+        // Le reste donne la colonne et la division entière donne la rangée.
+        int colonne = numeroCase % 8;
+        int rangee = numeroCase / 8;
 
-        // Calcul de la colonne grâce au reste de la division
-        int x = numeroCase % 8;
+        // On ajoute une demi-case pour placer la pièce au centre.
+        float x = limites.min.x + (colonne + 0.5f) * largeurCase;
+        float y = limites.min.y + (rangee + 0.5f) * hauteurCase;
 
-        // Calcul de la ligne grâce à la division entière
-        int y = numeroCase / 8;
-
-        // Récupération du coin inférieur gauche du plateau
-        float origineX = echiquier.bounds.min.x;
-        float origineY = echiquier.bounds.min.y;
-
-        // Calcul du centre de la case demandée
-        // Le coefficient 0.5 permet de viser le milieu de la case
-        float positionX = origineX + (x + 0.5f) * largeurCase;
-        float positionY = origineY + (y + 0.5f) * hauteurCase;
-
-        // Retourne les coordonnées physiques de la case
-        return new Vector3(positionX, positionY,
-                           echiquier.bounds.center.z);
+        return new Vector3(x, y, limites.center.z);
     }
 
-
-    // FONCTION 2 : Détecter les clics du joueur
-
-    void Update()
+    private void Update()
     {
-        // Vérifie qu'une souris existe et que le joueur vient de cliquer
-        if (Mouse.current != null &&
-            Mouse.current.leftButton.wasPressedThisFrame)
+        // On traite uniquement l'image où le joueur appuie sur le bouton gauche.
+        if (Mouse.current == null || !Mouse.current.leftButton.wasPressedThisFrame)
         {
-            // Récupération de la position de la souris en pixels
-            Vector2 souris = Mouse.current.position.ReadValue();
-
-            // Calcul de la distance entre la caméra et l'échiquier
-            float distance = echiquier.bounds.center.z
-                             - Camera.main.transform.position.z;
-
-            // Conversion des coordonnées écran en coordonnées Unity
-            Vector3 position = Camera.main.ScreenToWorldPoint(
-                new Vector3(souris.x, souris.y, distance));
-
-            // Appel de la fonction qui calcule le numéro de case
-            int numeroCase = DetecterCase(position);
-
-          if (numeroCase < 0)
-         return;
-
-    string nomCase;
-
-    if (convertisseurBlanc != null)
-    nomCase = convertisseurBlanc.ConvertirCase(numeroCase);
-    else if (convertisseurNoir != null)
-        nomCase = convertisseurNoir.ConvertirCase(numeroCase);
-    else
-    {
-    Debug.LogError("Ajoute NumeroPieceBlanche ou NumeroPieceNoir au même objet que BoardManager.");
-    return;
-}
-
-Debug.Log("Case sélectionnée : " + nomCase);
+            return;
         }
+
+        // La caméra convertit les pixels de la souris en position dans la scène.
+        Vector2 souris = Mouse.current.position.ReadValue();
+        Camera cameraPrincipale = Camera.main;
+        float distance = echiquier.bounds.center.z - cameraPrincipale.transform.position.z;
+        Vector3 position = cameraPrincipale.ScreenToWorldPoint(
+            new Vector3(souris.x, souris.y, distance));
+
+        int numeroCase = DetecterCase(position);
+        if (numeroCase < 0)
+        {
+            return;
+        }
+
+        string nomCase;
+        if (convertisseurBlanc != null)
+        {
+            nomCase = convertisseurBlanc.ConvertirCase(numeroCase);
+        }
+        else if (convertisseurNoir != null)
+        {
+            nomCase = convertisseurNoir.ConvertirCase(numeroCase);
+        }
+        else
+        {
+            Debug.LogError(
+                "Ajoute NumeroPieceBlanche ou NumeroPieceNoir au même objet que BoardManager.");
+            return;
+        }
+
+        Debug.Log("Case cliquée : " + nomCase);
+        JouerClicPion(numeroCase);
     }
-
-
-    // FONCTION 3 : Convertir une position Unity en numéro de case
 
     public int DetecterCase(Vector3 position)
     {
-        // Calcul des dimensions d'une case
-        float largeurCase = echiquier.bounds.size.x / 8;
-        float hauteurCase = echiquier.bounds.size.y / 8;
+        Bounds limites = echiquier.bounds;
+        float largeurCase = limites.size.x / 8;
+        float hauteurCase = limites.size.y / 8;
 
-        // Calcul de la colonne du clic
-        // FloorToInt arrondit à l'entier inférieur
-        int x = Mathf.FloorToInt(
-            (position.x - echiquier.bounds.min.x) / largeurCase);
+        // On compte les cases depuis le coin inférieur gauche du plateau.
+        int colonne = Mathf.FloorToInt((position.x - limites.min.x) / largeurCase);
+        int rangee = Mathf.FloorToInt((position.y - limites.min.y) / hauteurCase);
 
-        // Calcul de la ligne du clic
-        int y = Mathf.FloorToInt(
-            (position.y - echiquier.bounds.min.y) / hauteurCase);
-
-        // Vérifie si le clic se trouve en dehors de l'échiquier
-        // Les coordonnées valides sont comprises entre 0 et 7
-        if (x < 0 || x >= 8 || y < 0 || y >= 8)
+        if (colonne < 0 || colonne >= 8 || rangee < 0 || rangee >= 8)
         {
-            // signifie qu'aucune case n'a été sélectionnée
             return -1;
         }
 
-        // Conversion de la ligne et de la colonne en numéro de case
-        return y * 8 + x;
+        return rangee * 8 + colonne;
     }
-    void Awake()
-{
-    convertisseurBlanc = GetComponent<NumeroPieceBlanche>();
-    convertisseurNoir = GetComponent<NumeroPieceNoir>();
-}
+
+    private void JouerClicPion(int caseCliquee)
+    {
+        PieceEchecs pieceCliquee = plateau[caseCliquee];
+
+        // Premier clic : on retient la case si elle contient un pion.
+        if (casePionSelectionne == -1)
+        {
+            if (pieceCliquee != null && pieceCliquee.estPion)
+            {
+                casePionSelectionne = caseCliquee;
+                Debug.Log("Pion sélectionné.");
+            }
+
+            return;
+        }
+
+        // Reclique sur le même pion pour annuler la sélection.
+        if (caseCliquee == casePionSelectionne)
+        {
+            casePionSelectionne = -1;
+            return;
+        }
+
+        PieceEchecs pion = plateau[casePionSelectionne];
+
+        // Dans le repère logique A1 = 0, les blancs avancent de +1 rangée.
+        // Les noirs avancent de -1 rangée.
+        int sens = -1;
+        if (pion.estBlanc)
+        {
+            sens = 1;
+        }
+
+        int departLogique = casePionSelectionne;
+        int arriveeLogique = caseCliquee;
+        int sensEcran = sens;
+
+        // La vue noire inverse les index. On les remet dans le repère A1 = 0
+        // pour vérifier la règle du pion, puis on garde les index écran pour le déplacer.
+        if (convertisseurBlanc == null && convertisseurNoir != null)
+        {
+            departLogique = 63 - departLogique;
+            arriveeLogique = 63 - arriveeLogique;
+            sensEcran = -sens;
+        }
+
+        // Une rangée représente 8 index. On vérifie les limites avant de lire la case.
+        int caseDevant = casePionSelectionne + 8 * sensEcran;
+        bool caseIntermediaireVide =
+            caseDevant >= 0 && caseDevant < 64 && plateau[caseDevant] == null;
+
+        bool arriveeVide = pieceCliquee == null;
+        bool arriveeEnnemie =
+            pieceCliquee != null && pieceCliquee.estBlanc != pion.estBlanc;
+
+        // PeutJouer reçoit les infos du coup et renvoie true ou false.
+        bool coupAutorise = Pion.PeutJouer(
+            departLogique, arriveeLogique, sens,
+            arriveeVide, arriveeEnnemie, caseIntermediaireVide);
+
+        if (!coupAutorise)
+        {
+            Debug.Log("Ce déplacement du pion est interdit.");
+            return;
+        }
+
+        // Si le coup est une capture, on retire la pièce adverse.
+        if (pieceCliquee != null)
+        {
+            Destroy(pieceCliquee.gameObject);
+        }
+
+        // On met à jour le tableau et on déplace le pion dans la scène.
+        plateau[casePionSelectionne] = null;
+        plateau[caseCliquee] = pion;
+        pion.transform.position = PositionCase(caseCliquee);
+        casePionSelectionne = -1;
+    }
 }

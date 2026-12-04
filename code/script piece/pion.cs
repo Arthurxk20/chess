@@ -61,7 +61,7 @@ public static class Pion
         // Les rangées sont comptées à partir de 0 dans le code.
         // Blanc : rangée 2 sur l'échiquier, donc 1 dans le code.
         // Noir : rangée 7 sur l'échiquier, donc 6 dans le code.
-        int rangeeInitiale = sens == 1 ? 1 : 6;
+        int rangeeInitiale = sens == 1 ? 1 : 6; // ecriture simplifiée de if (sens == 1) { rangeeInitiale = 1; } else { rangeeInitiale = 6; }
 
         // Pour avancer de deux cases, les trois conditions doivent être vraies.
         // C# calcule le résultat de cette expression et le renvoie.
